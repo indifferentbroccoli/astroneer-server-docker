@@ -1,0 +1,51 @@
+#!/bin/bash
+source /home/steam/server/functions.sh
+
+cat /branding
+
+if [ ! -w "$SERVER_DIR" ]; then
+  LogError "$SERVER_DIR is not writable by user $(id -u):$(id -g)"
+  LogError "Give the folder you mounted to that user, e.g. sudo chown -R $(id -u):$(id -g) ./server-files"
+  exit 1
+fi
+
+if [ ! -f "$WINEPREFIX/system.reg" ]; then
+  LogAction "Setting up Wine"
+  wineboot --init && wineserver -w
+fi
+
+LogAction "Moving to $SERVER_DIR"
+cd "$SERVER_DIR" || exit 1
+
+if [ "$UPDATE_ON_START" = "true" ] || ! server_is_installed; then
+  if ! install_server; then
+    server_is_installed || exit 1
+    LogWarn "Update failed, starting the installed version"
+  fi
+else
+  LogWarn "UPDATE_ON_START is false, skipping server update"
+fi
+
+if [[ ! -f "$SERVER_DIR/Astro/Saved/Config/WindowsServer/AstroServerSettings.ini" ]]; then
+  LogError "Configuration files not found."
+  exit 1
+fi
+
+build_settings
+
+backup_saves
+
+shutdown() {
+  LogInfo "Stopping server..."
+
+  pkill -INT -f AstroServer-Win64-Shipping
+  wait "$server_pid"
+
+  LogInfo "Stopped"
+}
+trap shutdown SIGTERM
+
+LogAction "Starting server"
+wine AstroServer.exe -log 2>&1
+server_pid=$!
+wait "$server_pid"

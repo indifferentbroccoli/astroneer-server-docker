@@ -1,0 +1,15 @@
+---
+services:
+  astroneer:
+    platform: linux/amd64
+    #image: indifferentbroccoli/astroneer-server-docker
+    build: .
+    restart: unless-stopped
+    container_name: astroneer
+    stop_grace_period: 30s
+    ports:
+      - 8777:8777/udp
+    env_file:
+      - .env.example
+    volumes:
+      - ./server-files:/data/server-files
